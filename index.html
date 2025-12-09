@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<title>TELEKOM Chat</title>
+<style>
+    body {
+        font-family: Arial;
+        background: #f2f2f2;
+        margin: 0; padding: 0;
+    }
+    .container {
+        width: 100%;
+        max-width: 400px;
+        margin: auto;
+        margin-top: 30px;
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 0 10px #0002;
+    }
+    #chatBox {
+        height: 350px;
+        overflow-y: auto;
+        border: 1px solid #ddd;
+        padding: 10px;
+        border-radius: 10px;
+        margin-bottom: 10px;
+        background: #fafafa;
+    }
+    .msg{
+        background: #e6e6ff;
+        padding: 7px 10px;
+        border-radius: 7px;
+        margin: 5px 0;
+    }
+    .msg .name {
+        font-size: 12px;
+        font-weight: bold;
+        color: #555;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <!-- LOGIN & ROOM SECTION -->
+    <div id="loginSection">
+        <h3>Ismingizni kiriting</h3>
+        <input type="text" id="username" placeholder="Ismingiz" style="width:100%;padding:10px;">
+        
+        <h3>Xona yaratish yoki kirish</h3>
+        <button onclick="createRoom()" style="width:100%;padding:10px;margin-top:10px;">Xona yaratish</button>
+        <br><br>
+
+        <input type="text" id="roomIdInput" placeholder="Xona ID" style="width:100%;padding:10px;">
+        <button onclick="joinRoom()" style="width:100%;padding:10px;margin-top:10px;">Xonaga kirish</button>
+    </div>
+
+    <!-- CHAT SECTION -->
+    <div id="chatSection" style="display:none;">
+        <h3>Xona ID: <span id="roomDisplay"></span></h3>
+
+        <div id="chatBox"></div>
+
+        <input type="text" id="messageInput" placeholder="Xabar yozing..." style="width:100%;padding:10px;">
+        <button onclick="sendMessage()" style="width:100%;padding:10px;margin-top:10px;">Yuborish</button>
+    </div>
+
+</div>
+
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<script>
+
+// YOUR FIREBASE CONFIG
+const firebaseConfig = {
+  apiKey: "AIzaSyAF028WZrDGWxT1HmZ0Uwt1A-2w_AGhJYo",
+  authDomain: "telekom-cb932.firebaseapp.com",
+  databaseURL: "https://telekom-cb932-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "telekom-cb932",
+  storageBucket: "telekom-cb932.firebasestorage.app",
+  messagingSenderId: "435397329176",
+  appId: "1:435397329176:web:ac92d95cf5e9cc52761e6d"
+};
+
+// START FIREBASE
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let username = "";
+let roomId = "";
+
+function createRoom() {
+    username = document.getElementById("username").value.trim();
+    if (!username) return alert("Ism kiriting!");
+
+    roomId = Math.random().toString(36).substr(2, 6);
+
+    db.ref("rooms/" + roomId).set({
+        created: Date.now()
+    });
+
+    enterChatUI();
+}
+
+function joinRoom() {
+    username = document.getElementById("username").value.trim();
+    const enteredId = document.getElementById("roomIdInput").value.trim();
+
+    if (!username) return alert("Ismingizni kiriting!");
+    if (!enteredId) return alert("Xona ID kiriting!");
+
+    roomId = enteredId;
+
+    // Check if room exists
+    db.ref("rooms/" + roomId).once("value", snap => {
+        if (!snap.exists()) return alert("Bunday xona yo‘q!");
+
+        enterChatUI();
+    });
+}
+
+function enterChatUI() {
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("chatSection").style.display = "block";
+    document.getElementById("roomDisplay").innerText = roomId;
+
+    listenMessages();
+}
+
+function sendMessage() {
+    const msg = document.getElementById("messageInput").value.trim();
+    if (!msg) return;
+
+    const messageData = {
+        user: username,
+        text: msg,
+        time: Date.now()
+    };
+
+    db.ref("rooms/" + roomId + "/messages").push(messageData);
+    document.getElementById("messageInput").value = "";
+}
+
+function listenMessages() {
+    const chatBox = document.getElementById("chatBox");
+
+    db.ref("rooms/" + roomId + "/messages").on("child_added", snapshot => {
+        const msg = snapshot.val();
+
+        const div = document.createElement("div");
+        div.className = "msg";
+        div.innerHTML = `
+            <div class="name">${msg.user}</div>
+            <div>${msg.text}</div>
+        `;
+
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    });
+}
+
+</script>
+
+</body>
+</html>
